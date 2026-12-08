@@ -8,7 +8,12 @@ type RpcResult = {
   LastModified: number;
 };
 
-const get = (url: string) => fetch(url, { signal: AbortSignal.timeout(9000) });
+const get = async (url: string) => {
+  const response = await fetch(url, { signal: AbortSignal.timeout(9000), headers: { "User-Agent": "AUR-Inbox/1.0" } });
+  const snippet = await response.clone().text();
+  console.info("AUR upstream", response.url, response.status, response.headers.get("server"), snippet.match(/<title[^>]*>([^<]*)/i)?.[1] ?? snippet.slice(0, 60));
+  return response;
+};
 
 export async function listPackages({ request }: { request: Request }) {
   const username = new URL(request.url).searchParams.get("username")?.trim();
@@ -31,7 +36,8 @@ export async function listPackages({ request }: { request: Request }) {
       }
     }
     return Response.json({ packages: [...packages.values()] });
-  } catch {
+  } catch (error) {
+    console.warn("AUR package lookup failed", error);
     return Response.json({ error: "Could not reach the AUR. Please try again in a moment." }, { status: 502 });
   }
 }
@@ -93,6 +99,7 @@ export async function listComments({ request }: { request: Request }) {
     if (!response.ok) throw new Error("Could not load package");
     return parseComments(response, name);
   }));
+  for (const result of results) if (result.status === "rejected") console.warn("AUR comment lookup failed", result.reason);
   return Response.json({
     comments: results.flatMap(result => result.status === "fulfilled" ? result.value : []),
     failed: names.filter((_, index) => results[index].status === "rejected"),
