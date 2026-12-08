@@ -1,24 +1,14 @@
-# RedwoodSDK Minimal Starter
+# AUR Inbox
 
-This is the starter project for RedwoodSDK. It's a template designed to get you up and running as quickly as possible.
+A small dashboard for maintainers on the [Arch User Repository](https://aur.archlinux.org). The app opens in a demo workspace. Select **Connect AUR** and enter a maintainer username to load that user's public package bases and recent comments. The app does not ask for AUR credentials.
 
-Create your new project:
-
-```shell
-npx create-rwsdk my-project-name
-cd my-project-name
-npm install
-```
-
-## Running the dev server
-
-```shell
+```sh
+npm ci
 npm run dev
 ```
 
-Point your browser to the URL displayed in the terminal (e.g. `http://localhost:5173/`). You should see the RedwoodSDK welcome page in your browser.
+Select a package or search the inbox to narrow comments. The inbox checks the first eight package bases initially; use **Scan more packages** or select a specific package to load more. It reads the first page of comments (including pinned comments), not the full comment history. Use the comment's external link for the original thread.
 
-## Further Reading
+**Reply** opens a draft composer. Copy the draft and open the package's AUR comment form to post it under your own AUR session. Your read status and drafts are stored in the current browser.
 
-- [RedwoodSDK Documentation](https://docs.rwsdk.com/)
-- [Cloudflare Workers Documentation](https://developers.cloudflare.com/workers)
+Built with RedwoodSDK, React, and Cloudflare Workers. `npm run types` checks TypeScript; `npm run build` builds the app. For deployment, choose a Worker name in `wrangler.jsonc` and run `npm run release`.

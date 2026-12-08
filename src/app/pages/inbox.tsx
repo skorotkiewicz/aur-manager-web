@@ -30,7 +30,7 @@ function aurCommentUrl(comment: AurComment) {
 
 async function json<T>(url: string): Promise<T> {
   const response = await fetch(url);
-  const data = await response.json();
+  const data = await response.json<T & { error?: string }>();
   if (!response.ok) throw new Error(data.error ?? "Something went wrong. Please try again.");
   return data;
 }
@@ -58,7 +58,7 @@ export function Inbox() {
   const [clock, setClock] = useState(0);
   const requestId = useRef(0);
   const noticeTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
-  const feed = useRef<HTMLDivElement>(null);
+  const [draftMessage, setDraftMessage] = useState("");
   const draftBox = useRef<HTMLTextAreaElement>(null);
   const demo = !workspace;
   const packages = workspace?.packages ?? demoPackages;
@@ -207,17 +207,18 @@ export function Inbox() {
 
   function openReply(comment: AurComment) {
     mark([comment], true);
+    setDraftMessage("");
     setReply(comment);
   }
 
   async function copyDraft() {
     try {
       await navigator.clipboard.writeText(draft.trim());
-      announce("Draft copied. Paste it into the AUR comment form.");
+      setDraftMessage("Draft copied. Paste it into the AUR comment form.");
     } catch {
       draftBox.current?.focus();
       draftBox.current?.select();
-      announce("Draft selected. Copy it using your browser or keyboard.");
+      setDraftMessage("Draft selected. Copy it using your browser or keyboard.");
     }
   }
 
@@ -291,7 +292,7 @@ export function Inbox() {
 
           {view === "inbox" ? (
             <div className="content-grid">
-              <section className="panel inbox-panel" ref={feed} aria-labelledby="comments-title" aria-busy={busy}>
+              <section className="panel inbox-panel" aria-labelledby="comments-title" aria-busy={busy}>
                 <div className="panel-heading feed-heading">
                   <div><h2 id="comments-title">Package comments</h2><p>{filteredPackage ? <>Showing comments for <strong>{filteredPackage.name}</strong>.</> : "The latest activity on your maintained packages."}</p></div>
                   {unreadCount > 0 && <button type="button" className="text-button mark-all" onClick={() => { mark(comments, true); announce("All loaded comments marked as read."); }}><Icon name="doubleCheck" size={16} /><span>Mark all read</span></button>}
@@ -349,7 +350,7 @@ export function Inbox() {
       </div>
 
       {settings && <Modal title={workspace ? "Workspace settings" : "Connect your AUR workspace"} onClose={() => setSettings(false)} icon="link"><p>Enter your AUR username to load your publicly maintained packages and their recent comments. No password or AUR login is needed here.</p><form className="settings-form" onSubmit={submitUsername}><label htmlFor="aur-username">AUR username</label><input id="aur-username" name="username" autoComplete="username" placeholder="e.g. your-aur-username" value={usernameInput} onChange={event => setUsernameInput(event.target.value)} maxLength={32} required autoFocus />{settingsError && <p className="form-error" role="alert">{settingsError}</p>}<div className="modal-actions">{workspace && <button className="button" type="button" onClick={disconnect}>Use demo workspace</button>}<button type="submit" className="button primary" disabled={busy}><Icon name={busy ? "refresh" : "link"} size={16} className={busy ? "spin" : undefined} />{busy ? "Loading workspace…" : "Load workspace"}</button></div></form></Modal>}
-      {reply && <Modal title="Draft a reply" onClose={() => setReply(null)} icon="replyArrow"><p>Replying to <strong>{reply.author}</strong> on <strong>{reply.package}</strong>. Replies are posted on the AUR, not from this inbox.</p><blockquote>{reply.body}</blockquote><div className="settings-form"><label htmlFor="reply-draft">Your reply</label><textarea ref={draftBox} id="reply-draft" rows={5} autoFocus placeholder="Write your reply…" value={draft} maxLength={5000} onChange={event => { const value = event.target.value; updatePreferences(current => ({ ...current, drafts: { ...current.drafts, [draftKey]: value } })); }} /><small>Drafts are saved in this browser.</small><div className="modal-actions"><button type="button" className="button" disabled={!draft.trim()} onClick={copyDraft}><Icon name="copy" size={16} />Copy draft</button><a className="button primary" href={`${packageUrl(reply.package)}#id_comment`} target="_blank" rel="noreferrer">Open AUR to post <Icon name="external" size={16} /></a></div></div></Modal>}
+      {reply && <Modal title="Draft a reply" onClose={() => setReply(null)} icon="replyArrow"><p>Replying to <strong>{reply.author}</strong> on <strong>{reply.package}</strong>. Replies are posted on the AUR, not from this inbox.</p><blockquote>{reply.body}</blockquote><div className="settings-form"><label htmlFor="reply-draft">Your reply</label><textarea ref={draftBox} id="reply-draft" rows={5} autoFocus placeholder="Write your reply…" value={draft} maxLength={5000} onChange={event => { setDraftMessage(""); const value = event.target.value; updatePreferences(current => ({ ...current, drafts: { ...current.drafts, [draftKey]: value } })); }} /><small>Drafts are saved in this browser.</small><div className="modal-actions"><button type="button" className="button" disabled={!draft.trim()} onClick={copyDraft}><Icon name="copy" size={16} />Copy draft</button><a className="button primary" href={`${packageUrl(reply.package)}#id_comment`} target="_blank" rel="noreferrer">Open AUR to post <Icon name="external" size={16} /></a></div><div className="modal-note" role="status">{draftMessage}</div></div></Modal>}
       <div className="toast-region" role="status">{notice && <div className="toast"><Icon name="check" size={18} />{notice}<button type="button" className="icon-button" aria-label="Dismiss message" onClick={() => setNotice("")}><Icon name="close" size={16} /></button></div>}</div>
     </div>
   );
@@ -378,14 +379,10 @@ function CommentBody({ body }: { body: string }) {
 
 function Modal({ title, icon, onClose, children }: { title: string; icon: "link" | "replyArrow"; onClose: () => void; children: ReactNode }) {
   const ref = useRef<HTMLDialogElement>(null);
-  const [message, setMessage] = useState("");
   useEffect(() => {
     const dialog = ref.current;
     dialog?.showModal();
-    const toast = document.querySelector(".toast-region");
-    const observer = new MutationObserver(() => setMessage(toast?.firstElementChild?.firstChild?.nextSibling?.textContent ?? ""));
-    if (toast) observer.observe(toast, { childList: true, subtree: true, characterData: true });
-    return () => { observer.disconnect(); dialog?.close(); };
+    return () => { dialog?.close(); };
   }, []);
-  return <dialog ref={ref} className="modal" aria-labelledby="dialog-title" onCancel={event => { event.preventDefault(); onClose(); }} onClick={event => { if (event.target === event.currentTarget) { const rect = event.currentTarget.getBoundingClientRect(); if (event.clientX < rect.left || event.clientX > rect.right || event.clientY < rect.top || event.clientY > rect.bottom) onClose(); } }}><button type="button" className="icon-button modal-close" aria-label="Close dialog" onClick={onClose}><Icon name="close" size={21} /></button><span className="stat-icon blue"><Icon name={icon} size={21} /></span><h2 id="dialog-title">{title}</h2>{children}{message && <div className="modal-note" role="status">{message}</div>}</dialog>;
+  return <dialog ref={ref} className="modal" aria-labelledby="dialog-title" onCancel={event => { event.preventDefault(); onClose(); }} onClick={event => { if (event.target === event.currentTarget) { const rect = event.currentTarget.getBoundingClientRect(); if (event.clientX < rect.left || event.clientX > rect.right || event.clientY < rect.top || event.clientY > rect.bottom) onClose(); } }}><button type="button" className="icon-button modal-close" aria-label="Close dialog" onClick={onClose}><Icon name="close" size={21} /></button><span className="stat-icon blue"><Icon name={icon} size={21} /></span><h2 id="dialog-title">{title}</h2>{children}</dialog>;
 }
