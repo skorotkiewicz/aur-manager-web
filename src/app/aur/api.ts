@@ -19,12 +19,15 @@ export async function listPackages({ request }: { request: Request }) {
     return Response.json({ error: "Enter a valid AUR username." }, { status: 400 });
   }
   try {
-    const response = await get(`${AUR}/rpc/v5/search/${encodeURIComponent(username)}?by=maintainer`);
-    if (!response.ok) throw new Error("AUR request failed");
-    const data = await response.json<{ results: RpcResult[]; type: string }>();
-    if (data.type === "error" || !Array.isArray(data.results)) throw new Error("Invalid response");
+    const groups = await Promise.all(["maintainer", "comaintainers"].map(async field => {
+      const response = await get(`${AUR}/rpc/v5/search/${encodeURIComponent(username)}?by=${field}`);
+      if (!response.ok) throw new Error("AUR request failed");
+      const data = await response.json<{ results: RpcResult[]; type: string }>();
+      if (data.type === "error" || !Array.isArray(data.results)) throw new Error("Invalid response");
+      return data.results;
+    }));
     const packages = new Map<string, AurPackage>();
-    for (const item of data.results.sort((a, b) => b.LastModified - a.LastModified)) {
+    for (const item of groups.flat().sort((a, b) => b.LastModified - a.LastModified)) {
       if (!packages.has(item.PackageBase) || item.Name === item.PackageBase) {
         packages.set(item.PackageBase, {
           name: item.PackageBase,

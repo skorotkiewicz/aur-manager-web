@@ -1,6 +1,6 @@
 # AUR Inbox
 
-A small dashboard for maintainers on the [Arch User Repository](https://aur.archlinux.org). The app opens in a demo workspace. Select **Connect AUR** and enter a maintainer username to load that user's public package bases and recent comments. The app does not ask for AUR credentials.
+A small dashboard for maintainers on the [Arch User Repository](https://aur.archlinux.org). The app opens in a demo workspace. Select **Connect AUR** and enter a maintainer username to load the public package bases they maintain or co-maintain and recent comments. The app does not ask for AUR credentials.
 
 ```sh
 npm ci

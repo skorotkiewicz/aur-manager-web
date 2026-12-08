@@ -274,7 +274,7 @@ export function Inbox() {
             <div>
               <div className="heading-meta"><span className={`mode-badge ${demo ? "demo" : "live"}`}><span />{demo ? "Demo workspace" : "Live workspace"}</span></div>
               <h1>{view === "inbox" ? "Comment inbox" : "My packages"}</h1>
-              <p>{view === "inbox" ? "Keep up with conversations across your AUR packages." : "Browse the package bases maintained by your AUR username."}</p>
+              <p>{view === "inbox" ? "Keep up with conversations across your AUR packages." : "Browse the package bases you maintain or co-maintain on the AUR."}</p>
             </div>
             <div className="page-actions">
               <button type="button" className="button" onClick={refreshWorkspace} disabled={busy}><Icon name="refresh" size={17} className={busy ? "spin" : undefined} />{busy ? "Loading…" : "Refresh"}</button>
