@@ -12,7 +12,6 @@ const shapes = {
   chats: <><path d="M17 7h1a3 3 0 0 1 3 3v9l-3.5-2H12a3 3 0 0 1-3-3v-1"/><path d="M3 7a3 3 0 0 1 3-3h8a3 3 0 0 1 3 3v4a3 3 0 0 1-3 3H7l-4 2Z"/></>,
   mail: <><rect x="3" y="5" width="18" height="14" rx="2"/><path d="m4 7 8 6 8-6"/></>,
   search: <><circle cx="10.8" cy="10.8" r="5.8"/><path d="m15 15 4.2 4.2"/></>,
-  reply: <path d="m9 10 4-4M9 10l4 4M9 10h7a4 4 0 0 1 4 4v3M5 6v12"/>,
   replyArrow: <path d="m9 6-5 5 5 5m-5-5h10a5 5 0 0 1 5 5v2"/>,
   check: <path d="m5 12 4 4L19 6"/>,
   doubleCheck: <><path d="m3 12 4 4L17 6m-5 10L22 6"/></>,
@@ -20,7 +19,6 @@ const shapes = {
   info: <><circle cx="12" cy="12" r="9"/><path d="M12 11v5m0-8h.01"/></>,
   close: <path d="m6 6 12 12M18 6 6 18"/>,
   copy: <><rect x="8" y="8" width="12" height="12" rx="2"/><path d="M16 8V6a2 2 0 0 0-2-2H6a2 2 0 0 0-2 2v8a2 2 0 0 0 2 2h2"/></>,
-  spark: <><path d="M12 2c.9 6 4 9.1 10 10-6 .9-9.1 4-10 10-.9-6-4-9.1-10-10 6-.9 9.1-4 10-10Z"/></>,
   user: <><circle cx="12" cy="8" r="3"/><path d="M5 20v-1a7 7 0 0 1 14 0v1"/></>,
 } satisfies Record<string, ReactNode>;
 

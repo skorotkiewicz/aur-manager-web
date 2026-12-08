@@ -168,6 +168,7 @@ h1, h2, h3, p { margin: 0; }
 .settings-form small { color: var(--muted); font-size: 11px; }
 .settings-form .form-error { color: #a3302d; font-size: 12px; }
 .modal-actions { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 8px; margin-top: 10px; }
+.modal-note:empty { display: none; }
 .modal-note { color: #165a9e; font-size: 12px; margin-top: 9px; }
 .toast-region { position: fixed; z-index: 3; bottom: 17px; right: 17px; max-width: min(calc(100vw - 34px), 420px); }
 .toast { display: flex; align-items: center; gap: 8px; background: #fff; color: #254365; border: 1px solid #d9e7f8; border-radius: 9px; padding: 8px 9px 8px 11px; box-shadow: 0 3px 14px #18335820; font-size: 12px; font-weight: 600; }

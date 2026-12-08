@@ -8,12 +8,10 @@ type RpcResult = {
   LastModified: number;
 };
 
-const get = async (url: string) => {
-  const response = await fetch(url, { signal: AbortSignal.timeout(9000), headers: { "User-Agent": "AUR-Inbox/1.0" } });
-  const snippet = await response.clone().text();
-  console.info("AUR upstream", response.url, response.status, response.headers.get("server"), snippet.match(/<title[^>]*>([^<]*)/i)?.[1] ?? snippet.slice(0, 60));
-  return response;
-};
+const get = (url: string) => fetch(url, {
+  signal: AbortSignal.timeout(9000),
+  headers: { "User-Agent": "AUR-Inbox/1.0" },
+});
 
 export async function listPackages({ request }: { request: Request }) {
   const username = new URL(request.url).searchParams.get("username")?.trim();
