@@ -1,3 +1,4 @@
+import { AurClient, type AurPackage as RpcPackage } from "aur-maintainer-sdk";
 import {
   AUR,
   AUR_USER_AGENT,
@@ -12,21 +13,15 @@ import {
   type PackageRole,
 } from "./model.ts";
 
-type RpcResult = {
-  Name: string;
-  PackageBase: string;
-  Version: string;
-  Description: string | null;
-  LastModified: number;
-};
-
-function get(url: string, request: Request, timeout = 9000) {
+function aurFetch(request: Request): typeof fetch {
   const devOrigin = import.meta.env?.DEV && request.headers.get(DEV_AUR_HEADER);
-  const target = devOrigin ? `${devOrigin}${DEV_AUR_PATH}${url.slice(AUR.length)}` : url;
-  return fetch(target, {
-    signal: AbortSignal.timeout(timeout),
-    headers: { "User-Agent": AUR_USER_AGENT },
-  });
+  return (input, init) => {
+    if (!devOrigin) return fetch(input, init);
+    const url = new URL(input instanceof Request ? input.url : input);
+    if (url.origin !== AUR) return fetch(input, init);
+    const target = new URL(`${DEV_AUR_PATH}${url.pathname}${url.search}`, devOrigin);
+    return fetch(input instanceof Request ? new Request(target, input) : target, init);
+  };
 }
 
 export async function listPackages({ request }: { request: Request }) {
@@ -34,17 +29,11 @@ export async function listPackages({ request }: { request: Request }) {
   if (!username || !/^(?!\.{1,2}$)[\w.-]{1,32}$/.test(username)) {
     return Response.json({ error: "Enter a valid AUR username." }, { status: 400 });
   }
+  const client = new AurClient({ fetch: aurFetch(request), timeoutMs: 9000, userAgent: AUR_USER_AGENT });
   const roles = ["maintainer", "comaintainers"] as const;
-  const results = await Promise.allSettled(
-    roles.map(async (role) => {
-      const response = await get(`${AUR}/rpc/v5/search/${encodeURIComponent(username)}?by=${role}`, request);
-      if (!response.ok) throw new Error(`Package lookup returned HTTP ${response.status}`);
-      const data = await response.json<{ results: RpcResult[]; type: string }>();
-      if (data.type === "error" || !Array.isArray(data.results)) throw new Error("Invalid AUR RPC response");
-      return data.results;
-    }),
-  );
-  const rows: RpcResult[] = [];
+  // Search separately so a failure in one role doesn't hide results from the other.
+  const results = await Promise.allSettled(roles.map((by) => client.search(username, { by })));
+  const rows: RpcPackage[] = [];
   const unavailableRoles: PackageRole[] = [];
   results.forEach((result, index) => {
     if (result.status === "fulfilled") {
@@ -172,6 +161,7 @@ export async function listComments({ request }: { request: Request }) {
   ) {
     return Response.json({ error: "Provide a valid batch of package names." }, { status: 400 });
   }
+  const fetchPage = aurFetch(request);
   const batch: CommentBatch = { comments: [], failed: [] };
   const deadline = Date.now() + 24000;
   for (const [index, name] of names.entries()) {
@@ -183,7 +173,10 @@ export async function listComments({ request }: { request: Request }) {
       break;
     }
     try {
-      const response = await get(packageUrl(name), request, Math.min(9000, remaining));
+      const response = await fetchPage(packageUrl(name), {
+        signal: AbortSignal.timeout(Math.min(9000, remaining)),
+        headers: { "User-Agent": AUR_USER_AGENT },
+      });
       if (!response.ok) {
         await response.body?.cancel().catch(() => {});
         console.warn(`AUR comment lookup failed (${name}): HTTP ${response.status}`);

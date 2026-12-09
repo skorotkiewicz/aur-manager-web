@@ -7,6 +7,8 @@ npm ci
 npm run dev
 ```
 
+The inbox uses [`aur-maintainer-sdk`](https://www.npmjs.com/package/aur-maintainer-sdk) for public package lookups. Comments are still fetched and paced by the app; the SDK’s login and SSH features are not used.
+
 In local Vite development, Node fetches AUR data so the app still works on networks where the AUR is reachable only over IPv6. The deployed Worker fetches directly from the AUR.
 
 Select a package or search the inbox to narrow comments. The inbox checks the first eight package bases initially; use **Scan more packages** or select a specific package to load more. Comment scans load one package at a time and pause if the AUR reports that it is busy or unavailable. The inbox reads the first page of comments (including pinned comments), not the full comment history. Use the comment's external link for the original thread.

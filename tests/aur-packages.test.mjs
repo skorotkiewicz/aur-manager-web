@@ -14,8 +14,12 @@ const rpc = (...results) => Response.json({ type: "search", results });
 
 function mockLookup(t, statuses) {
   const warn = t.mock.method(console, "warn", () => {});
-  t.mock.method(globalThis, "fetch", async (url) => {
-    const role = new URL(url).searchParams.get("by");
+  t.mock.method(globalThis, "fetch", async (input, init) => {
+    const url = new URL(input);
+    assert.equal(url.origin, "https://aur.archlinux.org");
+    assert.equal(url.pathname, "/rpc/v5/search/maintainer");
+    assert.equal(init.headers.get("User-Agent"), "AUR-Inbox/1.0");
+    const role = url.searchParams.get("by");
     const reply = statuses[role];
     if (reply instanceof Error) throw reply;
     return reply;
