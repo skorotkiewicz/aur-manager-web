@@ -1,0 +1,4 @@
+# Generated files
+bun.lock
+package-lock.json
+worker-configuration.d.ts

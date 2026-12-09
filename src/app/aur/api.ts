@@ -8,10 +8,11 @@ type RpcResult = {
   LastModified: number;
 };
 
-const get = (url: string) => fetch(url, {
-  signal: AbortSignal.timeout(9000),
-  headers: { "User-Agent": "AUR-Inbox/1.0" },
-});
+const get = (url: string) =>
+  fetch(url, {
+    signal: AbortSignal.timeout(9000),
+    headers: { "User-Agent": "AUR-Inbox/1.0" },
+  });
 
 export async function listPackages({ request }: { request: Request }) {
   const username = new URL(request.url).searchParams.get("username")?.trim();
@@ -19,13 +20,18 @@ export async function listPackages({ request }: { request: Request }) {
     return Response.json({ error: "Enter a valid AUR username." }, { status: 400 });
   }
   try {
-    const groups = await Promise.all(["maintainer", "comaintainers"].map(async field => {
-      const response = await get(`${AUR}/rpc/v5/search/${encodeURIComponent(username)}?by=${field}`);
-      if (!response.ok) throw new Error("AUR request failed");
-      const data = await response.json<{ results: RpcResult[]; type: string }>();
-      if (data.type === "error" || !Array.isArray(data.results)) throw new Error("Invalid response");
-      return data.results;
-    }));
+    const groups = await Promise.all(
+      ["maintainer", "comaintainers"].map(async (field) => {
+        const response = await get(`${AUR}/rpc/v5/search/${encodeURIComponent(username)}?by=${field}`);
+        if (!response.ok) throw new Error("AUR request failed");
+        const data = await response.json<{
+          results: RpcResult[];
+          type: string;
+        }>();
+        if (data.type === "error" || !Array.isArray(data.results)) throw new Error("Invalid response");
+        return data.results;
+      }),
+    );
     const packages = new Map<string, AurPackage>();
     for (const item of groups.flat().sort((a, b) => b.LastModified - a.LastModified)) {
       if (!packages.has(item.PackageBase) || item.Name === item.PackageBase) {
@@ -43,40 +49,70 @@ export async function listPackages({ request }: { request: Request }) {
   }
 }
 
-const entities: Record<string, string> = { amp: "&", lt: "<", gt: ">", quot: '"', apos: "'", nbsp: " ", rsquo: "’", lsquo: "‘", rdquo: "”", ldquo: "“", mdash: "—", ndash: "–", hellip: "…" };
-const decode = (text: string) => text.replace(/&(#x[\da-f]+|#\d+|[a-z]+);/gi, (original, entity: string) => {
-  if (entity[0] !== "#") return entities[entity.toLowerCase()] ?? original;
-  const hex = entity[1].toLowerCase() === "x";
-  const code = parseInt(entity.slice(hex ? 2 : 1), hex ? 16 : 10);
-  return code > 0 && code <= 0x10ffff ? String.fromCodePoint(code) : original;
-});
+const entities: Record<string, string> = {
+  amp: "&",
+  lt: "<",
+  gt: ">",
+  quot: '"',
+  apos: "'",
+  nbsp: " ",
+  rsquo: "’",
+  lsquo: "‘",
+  rdquo: "”",
+  ldquo: "“",
+  mdash: "—",
+  ndash: "–",
+  hellip: "…",
+};
+const decode = (text: string) =>
+  text.replace(/&(#x[\da-f]+|#\d+|[a-z]+);/gi, (original, entity: string) => {
+    if (entity[0] !== "#") return entities[entity.toLowerCase()] ?? original;
+    const hex = entity[1].toLowerCase() === "x";
+    const code = parseInt(entity.slice(hex ? 2 : 1), hex ? 16 : 10);
+    return code > 0 && code <= 0x10ffff ? String.fromCodePoint(code) : original;
+  });
 
 export async function parseComments(response: Response, name: string): Promise<AurComment[]> {
   const parts: Record<string, { header: string; date: string; body: string }> = Object.create(null);
-  const entry = (id: string) => parts[id] ??= { header: "", date: "", body: "" };
+  const entry = (id: string) => (parts[id] ??= { header: "", date: "", body: "" });
   let headerId = "";
   let bodyId = "";
   let recognized = false;
   const rewriter = new HTMLRewriter()
-    .on("#pkgbase-details, #pkgdetails, .package-comments", { element() { recognized = true; } })
+    .on("#pkgbase-details, #pkgdetails, .package-comments", {
+      element() {
+        recognized = true;
+      },
+    })
     .on(".package-comments .comment-header", {
       element(el) {
         headerId = el.getAttribute("id")?.match(/^comment-(\d+)$/)?.[1] ?? "";
       },
-      text(chunk) { if (headerId) entry(headerId).header += chunk.text; },
+      text(chunk) {
+        if (headerId) entry(headerId).header += chunk.text;
+      },
     })
     .on(".package-comments .comment-header .date", {
-      text(chunk) { if (headerId) entry(headerId).date += chunk.text; },
+      text(chunk) {
+        if (headerId) entry(headerId).date += chunk.text;
+      },
     })
     .on(".package-comments .article-content", {
       element(el) {
         bodyId = el.getAttribute("id")?.match(/^comment-(\d+)-content$/)?.[1] ?? "";
       },
-      text(chunk) { if (bodyId) entry(bodyId).body += chunk.text; },
+      text(chunk) {
+        if (bodyId) entry(bodyId).body += chunk.text;
+      },
     })
-    .on(".package-comments .article-content p, .package-comments .article-content li, .package-comments .article-content pre, .package-comments .article-content br", {
-      element() { if (bodyId) entry(bodyId).body += "\n"; },
-    });
+    .on(
+      ".package-comments .article-content p, .package-comments .article-content li, .package-comments .article-content pre, .package-comments .article-content br",
+      {
+        element() {
+          if (bodyId) entry(bodyId).body += "\n";
+        },
+      },
+    );
   await rewriter.transform(response).arrayBuffer();
   if (!recognized) throw new Error("No AUR package details found");
   return Object.entries(parts).flatMap(([id, comment]) => {
@@ -85,24 +121,43 @@ export async function parseComments(response: Response, name: string): Promise<A
     const date = new Date(`${stamp[1]}T${stamp[2]}:${stamp[3] ?? "00"}Z`);
     if (!Number.isFinite(date.getTime())) return [];
     const author = decode(comment.header.trim().split(/\s+commented on\b/i)[0]).trim();
-    const body = decode(comment.body).trim().replace(/\n(?:[\t ]*\n){2,}/g, "\n\n");
-    return body ? [{ id, author: author || "AUR user", date: date.toISOString(), body: body.slice(0, 8000), package: name }] : [];
+    const body = decode(comment.body)
+      .trim()
+      .replace(/\n(?:[\t ]*\n){2,}/g, "\n\n");
+    return body
+      ? [
+          {
+            id,
+            author: author || "AUR user",
+            date: date.toISOString(),
+            body: body.slice(0, 8000),
+            package: name,
+          },
+        ]
+      : [];
   });
 }
 
 export async function listComments({ request }: { request: Request }) {
   const names = [...new Set(new URL(request.url).searchParams.getAll("package"))];
-  if (!names.length || names.length > BATCH_SIZE || names.some(name => !/^(?!\.{1,2}$)[a-zA-Z0-9@._+-]{1,128}$/.test(name))) {
+  if (
+    !names.length ||
+    names.length > BATCH_SIZE ||
+    names.some((name) => !/^(?!\.{1,2}$)[a-zA-Z0-9@._+-]{1,128}$/.test(name))
+  ) {
     return Response.json({ error: "Provide a valid batch of package names." }, { status: 400 });
   }
-  const results = await Promise.allSettled(names.map(async (name) => {
-    const response = await get(packageUrl(name));
-    if (!response.ok) throw new Error("Could not load package");
-    return parseComments(response, name);
-  }));
-  for (const result of results) if (result.status === "rejected") console.warn("AUR comment lookup failed", result.reason);
+  const results = await Promise.allSettled(
+    names.map(async (name) => {
+      const response = await get(packageUrl(name));
+      if (!response.ok) throw new Error("Could not load package");
+      return parseComments(response, name);
+    }),
+  );
+  for (const result of results)
+    if (result.status === "rejected") console.warn("AUR comment lookup failed", result.reason);
   return Response.json({
-    comments: results.flatMap(result => result.status === "fulfilled" ? result.value : []),
+    comments: results.flatMap((result) => (result.status === "fulfilled" ? result.value : [])),
     failed: names.filter((_, index) => results[index].status === "rejected"),
   });
 }

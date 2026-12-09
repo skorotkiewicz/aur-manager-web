@@ -11,4 +11,4 @@ Select a package or search the inbox to narrow comments. The inbox checks the fi
 
 **Reply** opens a draft composer. Copy the draft and open the package's AUR comment form to post it under your own AUR session. Your read status and drafts are stored in the current browser.
 
-Built with RedwoodSDK, React, and Cloudflare Workers. `npm run types` checks TypeScript; `npm run build` builds the app. For deployment, choose a Worker name in `wrangler.jsonc` and run `npm run release`.
+Built with RedwoodSDK, React, and Cloudflare Workers. `npm run format` formats project files with Prettier; `npm run types` checks TypeScript; `npm run build` builds the app. For deployment, choose a Worker name in `wrangler.jsonc` and run `npm run release`.
