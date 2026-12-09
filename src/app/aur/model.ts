@@ -14,6 +14,6 @@ export type AurComment = {
   date: string;
   body: string;
 };
-export type CommentBatch = { comments: AurComment[]; failed: string[] };
+export type CommentBatch = { comments: AurComment[]; failed: string[]; paused?: boolean };
 
 export const packageUrl = (name: string) => `${AUR}/pkgbase/${encodeURIComponent(name)}`;

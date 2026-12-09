@@ -7,6 +7,7 @@ import {
   packageUrl,
   type AurComment,
   type AurPackage,
+  type CommentBatch,
   type PackageLookup,
   type PackageRole,
 } from "./model.ts";
@@ -19,11 +20,11 @@ type RpcResult = {
   LastModified: number;
 };
 
-function get(url: string, request: Request) {
+function get(url: string, request: Request, timeout = 9000) {
   const devOrigin = import.meta.env?.DEV && request.headers.get(DEV_AUR_HEADER);
   const target = devOrigin ? `${devOrigin}${DEV_AUR_PATH}${url.slice(AUR.length)}` : url;
   return fetch(target, {
-    signal: AbortSignal.timeout(9000),
+    signal: AbortSignal.timeout(timeout),
     headers: { "User-Agent": AUR_USER_AGENT },
   });
 }
@@ -171,17 +172,34 @@ export async function listComments({ request }: { request: Request }) {
   ) {
     return Response.json({ error: "Provide a valid batch of package names." }, { status: 400 });
   }
-  const results = await Promise.allSettled(
-    names.map(async (name) => {
-      const response = await get(packageUrl(name), request);
-      if (!response.ok) throw new Error("Could not load package");
-      return parseComments(response, name);
-    }),
-  );
-  for (const result of results)
-    if (result.status === "rejected") console.warn("AUR comment lookup failed", result.reason);
-  return Response.json({
-    comments: results.flatMap((result) => (result.status === "fulfilled" ? result.value : [])),
-    failed: names.filter((_, index) => results[index].status === "rejected"),
-  });
+  const batch: CommentBatch = { comments: [], failed: [] };
+  const deadline = Date.now() + 24000;
+  for (const [index, name] of names.entries()) {
+    // One package at a time: its package-base URL may itself redirect to a second page.
+    if (index > 0) await new Promise((resolve) => setTimeout(resolve, 350));
+    const remaining = deadline - Date.now();
+    if (remaining <= 0) {
+      batch.failed.push(...names.slice(index));
+      break;
+    }
+    try {
+      const response = await get(packageUrl(name), request, Math.min(9000, remaining));
+      if (!response.ok) {
+        await response.body?.cancel().catch(() => {});
+        console.warn(`AUR comment lookup failed (${name}): HTTP ${response.status}`);
+        if (response.status === 429 || response.status === 503) {
+          batch.paused = true;
+          batch.failed.push(...names.slice(index));
+          break;
+        }
+        batch.failed.push(name);
+        continue;
+      }
+      batch.comments.push(...(await parseComments(response, name)));
+    } catch (error) {
+      console.warn(`AUR comment lookup failed (${name})`, error);
+      batch.failed.push(name);
+    }
+  }
+  return Response.json(batch);
 }

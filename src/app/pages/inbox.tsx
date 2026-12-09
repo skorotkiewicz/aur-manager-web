@@ -22,6 +22,7 @@ type Workspace = {
   comments: AurComment[];
   scanned: string[];
   failed: string[];
+  commentsPaused?: boolean;
 };
 type Preferences = {
   read: Record<string, Record<string, boolean>>;
@@ -60,7 +61,7 @@ async function json<T>(url: string): Promise<T> {
   return data;
 }
 
-async function fetchComments(names: string[]) {
+async function fetchComments(names: string[]): Promise<CommentBatch> {
   if (!names.length) return { comments: [], failed: [] };
   return json<CommentBatch>(`/api/comments?${new URLSearchParams(names.map((name) => ["package", name]))}`);
 }
@@ -138,7 +139,7 @@ export function Inbox() {
         `/api/packages?${new URLSearchParams({ username })}`,
       );
       const names = packages.slice(0, BATCH_SIZE).map((pkg) => pkg.name);
-      const batch = await fetchComments(names).catch(() => ({
+      const batch = await fetchComments(names).catch((): CommentBatch => ({
         comments: [],
         failed: names,
       }));
@@ -150,6 +151,7 @@ export function Inbox() {
         comments: sortComments(batch.comments),
         scanned: names,
         failed: batch.failed,
+        commentsPaused: batch.paused,
       });
       setPackageFilter("");
       setQuery("");
@@ -213,6 +215,7 @@ export function Inbox() {
             ]),
             scanned: [...new Set([...current.scanned, ...names])],
             failed: [...new Set([...current.failed.filter((name) => !succeeded.has(name)), ...batch.failed])],
+            commentsPaused: batch.paused,
           },
       );
       if (refresh && !batch.failed.length) announce("Comments are up to date.");
@@ -536,6 +539,7 @@ export function Inbox() {
                     <span>
                       Couldn’t load comments for {workspace.failed.length}{" "}
                       {workspace.failed.length === 1 ? "package" : "packages"}.
+                      {workspace.commentsPaused && " The AUR is busy or temporarily unavailable. Wait before retrying."}
                     </span>
                     <button
                       type="button"
