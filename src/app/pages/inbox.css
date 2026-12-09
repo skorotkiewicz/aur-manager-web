@@ -882,6 +882,10 @@ p {
 .banner.inline {
   margin: 12px 20px;
 }
+.banner.package-warning button {
+  margin-left: auto;
+  flex: none;
+}
 .banner.inline button {
   margin-left: auto;
 }

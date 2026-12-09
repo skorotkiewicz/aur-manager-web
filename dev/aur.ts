@@ -70,7 +70,7 @@ export function aurDevBridge(): Plugin {
           return response.end();
         }
         void forward(new URL(`${AUR}${suffix}`), response).catch((error) => {
-          server.config.logger.warn(`AUR dev request failed: ${error}`);
+          console.warn("AUR dev request failed", error);
           response.statusCode = 502;
           response.end("Could not reach the AUR.");
         });

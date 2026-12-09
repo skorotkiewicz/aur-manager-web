@@ -5,6 +5,8 @@ export const DEV_AUR_PATH = "/__aur-inbox-dev";
 export const BATCH_SIZE = 8;
 
 export type AurPackage = { name: string; version: string; description: string };
+export type PackageRole = "maintainer" | "comaintainers";
+export type PackageLookup = { packages: AurPackage[]; unavailableRoles: PackageRole[] };
 export type AurComment = {
   id: string;
   package: string;

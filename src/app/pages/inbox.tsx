@@ -1,7 +1,15 @@
 "use client";
 
 import { useEffect, useMemo, useRef, useState, type FormEvent, type ReactNode } from "react";
-import { AUR, BATCH_SIZE, packageUrl, type AurComment, type AurPackage, type CommentBatch } from "../aur/model";
+import {
+  AUR,
+  BATCH_SIZE,
+  packageUrl,
+  type AurComment,
+  type AurPackage,
+  type CommentBatch,
+  type PackageLookup,
+} from "../aur/model";
 import { demoComments, demoPackages, demoRead, demoTimes } from "../aur/demo";
 import { Icon } from "./icons";
 import "./inbox.css";
@@ -10,6 +18,7 @@ type View = "inbox" | "packages";
 type Workspace = {
   username: string;
   packages: AurPackage[];
+  unavailableRoles: PackageLookup["unavailableRoles"];
   comments: AurComment[];
   scanned: string[];
   failed: string[];
@@ -125,7 +134,9 @@ export function Inbox() {
     setError("");
     setSettingsError("");
     try {
-      const { packages } = await json<{ packages: AurPackage[] }>(`/api/packages?${new URLSearchParams({ username })}`);
+      const { packages, unavailableRoles } = await json<PackageLookup>(
+        `/api/packages?${new URLSearchParams({ username })}`,
+      );
       const names = packages.slice(0, BATCH_SIZE).map((pkg) => pkg.name);
       const batch = await fetchComments(names).catch(() => ({
         comments: [],
@@ -135,6 +146,7 @@ export function Inbox() {
       setWorkspace({
         username,
         packages,
+        unavailableRoles,
         comments: sortComments(batch.comments),
         scanned: names,
         failed: batch.failed,
@@ -217,7 +229,11 @@ export function Inbox() {
       announce("You're viewing sample comments. Use an AUR username to load live comments.");
       return;
     }
-    if (!workspace.packages.length || (!packageFilter && workspace.scanned.length <= BATCH_SIZE)) {
+    if (
+      workspace.unavailableRoles.length ||
+      !workspace.packages.length ||
+      (!packageFilter && workspace.scanned.length <= BATCH_SIZE)
+    ) {
       void connect(workspace.username);
       return;
     }
@@ -405,6 +421,20 @@ export function Inbox() {
             <div className="banner error" role="alert">
               <Icon name="info" size={18} />
               {error}
+            </div>
+          )}
+
+          {!!workspace?.unavailableRoles.length && (
+            <div className="banner package-warning" role="status">
+              <Icon name="info" size={18} />
+              <span>
+                Couldn’t load packages you{" "}
+                {workspace.unavailableRoles.includes("maintainer") ? "maintain" : "co-maintain"}. This list may be
+                incomplete.
+              </span>
+              <button type="button" className="text-button" disabled={busy} onClick={refreshWorkspace}>
+                Retry
+              </button>
             </div>
           )}
 

@@ -7,7 +7,9 @@ import {
   packageUrl,
   type AurComment,
   type AurPackage,
-} from "./model";
+  type PackageLookup,
+  type PackageRole,
+} from "./model.ts";
 
 type RpcResult = {
   Name: string;
@@ -18,7 +20,7 @@ type RpcResult = {
 };
 
 function get(url: string, request: Request) {
-  const devOrigin = import.meta.env.DEV && request.headers.get(DEV_AUR_HEADER);
+  const devOrigin = import.meta.env?.DEV && request.headers.get(DEV_AUR_HEADER);
   const target = devOrigin ? `${devOrigin}${DEV_AUR_PATH}${url.slice(AUR.length)}` : url;
   return fetch(target, {
     signal: AbortSignal.timeout(9000),
@@ -31,34 +33,44 @@ export async function listPackages({ request }: { request: Request }) {
   if (!username || !/^(?!\.{1,2}$)[\w.-]{1,32}$/.test(username)) {
     return Response.json({ error: "Enter a valid AUR username." }, { status: 400 });
   }
-  try {
-    const groups = await Promise.all(
-      ["maintainer", "comaintainers"].map(async (field) => {
-        const response = await get(`${AUR}/rpc/v5/search/${encodeURIComponent(username)}?by=${field}`, request);
-        if (!response.ok) throw new Error("AUR request failed");
-        const data = await response.json<{
-          results: RpcResult[];
-          type: string;
-        }>();
-        if (data.type === "error" || !Array.isArray(data.results)) throw new Error("Invalid response");
-        return data.results;
-      }),
-    );
-    const packages = new Map<string, AurPackage>();
-    for (const item of groups.flat().sort((a, b) => b.LastModified - a.LastModified)) {
-      if (!packages.has(item.PackageBase) || item.Name === item.PackageBase) {
-        packages.set(item.PackageBase, {
-          name: item.PackageBase,
-          version: item.Version,
-          description: item.Description || "",
-        });
-      }
+  const roles = ["maintainer", "comaintainers"] as const;
+  const results = await Promise.allSettled(
+    roles.map(async (role) => {
+      const response = await get(`${AUR}/rpc/v5/search/${encodeURIComponent(username)}?by=${role}`, request);
+      if (!response.ok) throw new Error(`Package lookup returned HTTP ${response.status}`);
+      const data = await response.json<{ results: RpcResult[]; type: string }>();
+      if (data.type === "error" || !Array.isArray(data.results)) throw new Error("Invalid AUR RPC response");
+      return data.results;
+    }),
+  );
+  const rows: RpcResult[] = [];
+  const unavailableRoles: PackageRole[] = [];
+  results.forEach((result, index) => {
+    if (result.status === "fulfilled") {
+      rows.push(...result.value);
+    } else {
+      const role = roles[index];
+      unavailableRoles.push(role);
+      console.warn(`AUR package lookup failed (by=${role})`, result.reason);
     }
-    return Response.json({ packages: [...packages.values()] });
-  } catch (error) {
-    console.warn("AUR package lookup failed", error);
-    return Response.json({ error: "Could not reach the AUR. Please try again in a moment." }, { status: 502 });
+  });
+  if (unavailableRoles.length === roles.length) {
+    return Response.json(
+      { error: "Could not load packages from the AUR. Please try again in a moment." },
+      { status: 502 },
+    );
   }
+  const packages = new Map<string, AurPackage>();
+  for (const item of rows.sort((a, b) => b.LastModified - a.LastModified)) {
+    if (!packages.has(item.PackageBase) || item.Name === item.PackageBase) {
+      packages.set(item.PackageBase, {
+        name: item.PackageBase,
+        version: item.Version,
+        description: item.Description || "",
+      });
+    }
+  }
+  return Response.json({ packages: [...packages.values()], unavailableRoles } satisfies PackageLookup);
 }
 
 const entities: Record<string, string> = {
