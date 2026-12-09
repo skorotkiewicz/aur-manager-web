@@ -1,4 +1,7 @@
 export const AUR = "https://aur.archlinux.org";
+export const AUR_USER_AGENT = "AUR-Inbox/1.0";
+export const DEV_AUR_HEADER = "x-aur-inbox-dev-origin";
+export const DEV_AUR_PATH = "/__aur-inbox-dev";
 export const BATCH_SIZE = 8;
 
 export type AurPackage = { name: string; version: string; description: string };

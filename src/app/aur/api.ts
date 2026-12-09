@@ -1,4 +1,13 @@
-import { AUR, BATCH_SIZE, packageUrl, type AurComment, type AurPackage } from "./model";
+import {
+  AUR,
+  AUR_USER_AGENT,
+  BATCH_SIZE,
+  DEV_AUR_HEADER,
+  DEV_AUR_PATH,
+  packageUrl,
+  type AurComment,
+  type AurPackage,
+} from "./model";
 
 type RpcResult = {
   Name: string;
@@ -8,21 +17,24 @@ type RpcResult = {
   LastModified: number;
 };
 
-const get = (url: string) =>
-  fetch(url, {
+function get(url: string, request: Request) {
+  const devOrigin = import.meta.env.DEV && request.headers.get(DEV_AUR_HEADER);
+  const target = devOrigin ? `${devOrigin}${DEV_AUR_PATH}${url.slice(AUR.length)}` : url;
+  return fetch(target, {
     signal: AbortSignal.timeout(9000),
-    headers: { "User-Agent": "AUR-Inbox/1.0" },
+    headers: { "User-Agent": AUR_USER_AGENT },
   });
+}
 
 export async function listPackages({ request }: { request: Request }) {
   const username = new URL(request.url).searchParams.get("username")?.trim();
-  if (!username || !/^[\w.-]{1,32}$/.test(username)) {
+  if (!username || !/^(?!\.{1,2}$)[\w.-]{1,32}$/.test(username)) {
     return Response.json({ error: "Enter a valid AUR username." }, { status: 400 });
   }
   try {
     const groups = await Promise.all(
       ["maintainer", "comaintainers"].map(async (field) => {
-        const response = await get(`${AUR}/rpc/v5/search/${encodeURIComponent(username)}?by=${field}`);
+        const response = await get(`${AUR}/rpc/v5/search/${encodeURIComponent(username)}?by=${field}`, request);
         if (!response.ok) throw new Error("AUR request failed");
         const data = await response.json<{
           results: RpcResult[];
@@ -149,7 +161,7 @@ export async function listComments({ request }: { request: Request }) {
   }
   const results = await Promise.allSettled(
     names.map(async (name) => {
-      const response = await get(packageUrl(name));
+      const response = await get(packageUrl(name), request);
       if (!response.ok) throw new Error("Could not load package");
       return parseComments(response, name);
     }),

@@ -7,6 +7,8 @@ npm ci
 npm run dev
 ```
 
+In local Vite development, Node fetches AUR data so the app still works on networks where the AUR is reachable only over IPv6. The deployed Worker fetches directly from the AUR.
+
 Select a package or search the inbox to narrow comments. The inbox checks the first eight package bases initially; use **Scan more packages** or select a specific package to load more. It reads the first page of comments (including pinned comments), not the full comment history. Use the comment's external link for the original thread.
 
 **Reply** opens a draft composer. Copy the draft and open the package's AUR comment form to post it under your own AUR session. Your read status and drafts are stored in the current browser.
